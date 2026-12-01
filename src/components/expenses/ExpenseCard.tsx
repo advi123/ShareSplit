@@ -64,33 +64,35 @@ export const ExpenseCard: React.FC<Props> = ({
 
         {/* Title and details */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+          <div className="flex items-start justify-between gap-1">
+            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-1 sm:line-clamp-2 break-words" title={expense.description}>
               {expense.description}
             </h4>
+          </div>
 
+          <div className="flex items-center gap-1.5 flex-wrap mt-1">
             {/* ONLY display "✓ Settled Mid-Way" badge if manually checked as settled mid-way! */}
             {isManuallySettled ? (
-              <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 rounded-md border border-emerald-200/60 dark:border-emerald-800/60 shrink-0">
+              <span className="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 rounded-md border border-emerald-200/60 dark:border-emerald-800/60 shrink-0">
                 ✓ Settled Mid-Way
               </span>
             ) : expense.type === 'itemized' ? (
-              <span className="px-2 py-0.5 text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 rounded-md border border-indigo-200/50 dark:border-indigo-800/50 shrink-0">
-                Itemized ({expense.items?.length || 0} items)
+              <span className="px-1.5 py-0.5 text-[9px] sm:text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 rounded-md border border-indigo-200/50 dark:border-indigo-800/50 shrink-0">
+                Itemized ({expense.items?.length || 0})
               </span>
             ) : null}
-          </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
-            <span>
-              Paid by <strong className="font-semibold text-slate-700 dark:text-slate-300">{payerName}</strong>
-            </span>
-            <span>•</span>
-            <span>
-              {expense.type === 'simple'
-                ? `${expense.participants.length} people`
-                : `${expense.items?.length || 0} items`}
-            </span>
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
+              <span className="truncate">
+                Paid by <strong className="font-semibold text-slate-700 dark:text-slate-300">{payerName}</strong>
+              </span>
+              <span>•</span>
+              <span className="shrink-0">
+                {expense.type === 'simple'
+                  ? `${expense.participants.length} people`
+                  : `${expense.items?.length || 0} items`}
+              </span>
+            </div>
           </div>
         </div>
       </div>

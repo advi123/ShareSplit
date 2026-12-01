@@ -20,6 +20,15 @@
 }
 
 @layer base {
+  html,
+  body,
+  #root {
+    max-width: 100vw;
+    overflow-x: hidden;
+    position: relative;
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
     @apply bg-slate-50 text-slate-900 font-sans antialiased selection:bg-emerald-500 selection:text-white;
   }
@@ -29,6 +38,15 @@
   input[type="submit"],
   select {
     cursor: pointer;
+  }
+}
+
+/* Prevent mobile iOS Safari & Chrome from auto-zooming into inputs on focus */
+@media screen and (max-width: 768px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

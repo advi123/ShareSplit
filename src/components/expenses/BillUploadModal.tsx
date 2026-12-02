@@ -292,6 +292,9 @@ export const BillUploadModal: React.FC = () => {
 
   useEffect(() => {
     const savedKey = settings.geminiApiKey || localStorage.getItem('sharesplit_gemini_api_key') || '';
+    if (settings.geminiApiKey) {
+      localStorage.setItem('sharesplit_gemini_api_key', settings.geminiApiKey);
+    }
     setGeminiKeyInput(savedKey);
   }, [settings.geminiApiKey]);
 
@@ -1067,38 +1070,35 @@ export const BillUploadModal: React.FC = () => {
                   currentBill.items.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="p-3 sm:p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 overflow-hidden"
+                      className="p-2.5 sm:p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 overflow-hidden"
                     >
-                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                        <div className="flex items-center gap-1.5 flex-1 min-w-0 w-full sm:w-auto">
-                          <span className="text-[11px] font-bold text-slate-400 shrink-0">#{idx + 1}</span>
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap min-w-0">
+                        <span className="text-[11px] font-bold text-slate-400 shrink-0">#{idx + 1}</span>
+                        <input
+                          type="text"
+                          value={item.name}
+                          onChange={(e) => updateItemInCurrentBill(item.id, 'name', e.target.value)}
+                          title={item.name}
+                          className="flex-1 min-w-0 w-full px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 truncate"
+                        />
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="text-xs text-slate-500 font-bold">{currency}</span>
                           <input
-                            type="text"
-                            value={item.name}
-                            onChange={(e) => updateItemInCurrentBill(item.id, 'name', e.target.value)}
-                            className="flex-1 min-w-0 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                            type="number"
+                            step="any"
+                            value={item.amount || ''}
+                            onChange={(e) => updateItemInCurrentBill(item.id, 'amount', e.target.value)}
+                            className="w-16 sm:w-20 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                           />
                         </div>
-                        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pl-5 sm:pl-0 shrink-0">
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs text-slate-500 font-bold">{currency}</span>
-                            <input
-                              type="number"
-                              step="any"
-                              value={item.amount || ''}
-                              onChange={(e) => updateItemInCurrentBill(item.id, 'amount', e.target.value)}
-                              className="w-24 sm:w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(item.id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 shrink-0"
-                            title="Remove item"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteItem(item.id)}
+                          className="p-1 text-slate-400 hover:text-rose-600 shrink-0"
+                          title="Remove item"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
 
                       <div className="flex items-start sm:items-center gap-2">

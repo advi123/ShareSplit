@@ -137,6 +137,117 @@ function normalizeGroupBrief(g: any): GroupBrief {
   };
 }
 
+const DIRECT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.1-flash-lite-preview',
+  'gemini-3-flash-preview',
+  'gemini-flash-latest'
+];
+
+async function parseReceiptDirectlyWithGemini(imageBase64: string, apiKey: string): Promise<{
+  storeName: string;
+  category: string;
+  date?: string;
+  deliveryFee?: number;
+  handlingFee?: number;
+  discount?: number;
+  items: { name: string; amount: number }[];
+}> {
+  let mimeType = 'image/jpeg';
+  let rawB64 = imageBase64;
+  if (imageBase64.includes(',')) {
+    const [headerPart, dataPart] = imageBase64.split(',', 2);
+    rawB64 = dataPart;
+    const match = headerPart.match(/data:(.*?);base64/);
+    if (match && match[1]) mimeType = match[1];
+  }
+
+  const prompt = `You are an expert receipt parser.
+Analyze this receipt image (delivery app screenshot like Blinkit/Zepto/Instamart, or a paper slip).
+Read all purchased items, individual item prices, extra delivery/surge charges, handling fees, and discounts accurately.
+
+Extract:
+1. storeName: Name of the merchant or store (e.g. Blinkit, Zepto, Swiggy Instamart, D-Mart, Supermarket, Restaurant).
+2. category: One of "Blinkit", "Groceries", "Food", "Travel", "Household", "Other".
+3. date: Receipt date in "YYYY-MM-DD" format (infer current year 2026 if not specified).
+4. items: Array of purchased grocery or menu items.
+   - For each item:
+     "name": item title
+     "amount": final price for that item as a float
+   - CRITICAL: DO NOT include "Item Bill", "Subtotal", "Total Order Bill Details", "Bill Details", "Grand Total", or fee lines inside "items"!
+5. deliveryFee: Sum of Delivery Fee and Demand Surge Fee if present (float). If none, 0.0.
+6. handlingFee: Handling charge / fee / packaging charge / platform fee if present. If none, 0.0.
+7. discount: Offer discount, coupon, or promotional savings as a positive float. If none, 0.0.
+
+Format your output as strict JSON with this exact schema:
+{
+  "storeName": "Blinkit",
+  "category": "Blinkit",
+  "date": "2026-10-28",
+  "deliveryFee": 46.0,
+  "handlingFee": 7.0,
+  "discount": 46.0,
+  "items": [{ "name": "Item", "amount": 46.0 }]
+}`;
+
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mimeType, data: rawB64 } }
+        ]
+      }
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 4096,
+      response_mime_type: 'application/json'
+    }
+  };
+
+  let lastError = 'Gemini API request failed';
+  for (const model of DIRECT_GEMINI_MODELS) {
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) {
+        const errJson = await resp.json().catch(() => null);
+        lastError = errJson?.error?.message || `HTTP ${resp.status}`;
+        continue;
+      }
+
+      const data = await resp.json();
+      const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+      const textParts = parts.filter((p) => p?.text && !p?.thought).map((p) => p.text);
+      let cleanText = (textParts[textParts.length - 1] || parts[0]?.text || '').trim();
+      if (cleanText.startsWith('```json')) cleanText = cleanText.slice(7);
+      else if (cleanText.startsWith('```')) cleanText = cleanText.slice(3);
+      if (cleanText.endsWith('```')) cleanText = cleanText.slice(0, -3);
+      const parsed = JSON.parse(cleanText.trim());
+
+      return {
+        storeName: parsed.storeName || 'Blinkit',
+        category: parsed.category || 'Blinkit',
+        date: parsed.date || undefined,
+        deliveryFee: Number(parsed.deliveryFee) || 0,
+        handlingFee: Number(parsed.handlingFee) || 0,
+        discount: Number(parsed.discount) || 0,
+        items: Array.isArray(parsed.items) ? parsed.items : []
+      };
+    } catch (e: any) {
+      lastError = e?.message || lastError;
+    }
+  }
+  throw new Error(lastError);
+}
+
 export const apiService = {
   auth: {
     async register(data: { email: string; password: string; name: string; group_name?: string; invite_code?: string }): Promise<AuthResponse> {
@@ -531,15 +642,26 @@ export const apiService = {
       discount?: number;
       items: { name: string; amount: number }[];
     }> {
+      // If client has a Gemini API key, call Google Gemini directly from the browser first.
+      // This uses the user's real device location (avoiding cloud server geo-blocks like Render EU) and cuts latency in half.
+      const cleanKey = (apiKey || '').trim();
+      if (cleanKey) {
+        try {
+          return await parseReceiptDirectlyWithGemini(imageBase64, cleanKey);
+        } catch (directErr) {
+          console.warn('Direct browser Gemini call failed, falling back to backend:', directErr);
+        }
+      }
+
       const res = await authFetch(`${BASE_URL}/bills/parse-ai`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(apiKey ? { 'X-Gemini-Key': apiKey } : {})
+          ...(cleanKey ? { 'X-Gemini-Key': cleanKey } : {})
         },
         body: JSON.stringify({
           image_base64: imageBase64,
-          api_key: apiKey || undefined
+          api_key: cleanKey || undefined
         })
       });
       return handleResponse(res);

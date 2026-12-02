@@ -283,6 +283,7 @@ export const BillUploadModal: React.FC = () => {
   const [currentQueueIndex, setCurrentQueueIndex] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStatus, setProcessingStatus] = useState<string>('');
+  const [scanError, setScanError] = useState<string | null>(null);
   const [geminiKeyInput, setGeminiKeyInput] = useState<string>('');
   const [showKeyModal, setShowKeyModal] = useState<boolean>(false);
   const [keyPendingAction, setKeyPendingAction] = useState<(() => void) | null>(null);
@@ -301,16 +302,16 @@ export const BillUploadModal: React.FC = () => {
   const todayStr = getTodayStr();
   const currentBill = billQueue[currentQueueIndex];
 
-  const runAIScanOnItems = async (itemsToScan: QueueBillItem[], apiKeyToUse: string) => {
+  const runAIScanOnItems = async (itemsToScan: QueueBillItem[], apiKeyToUse: string, baseQueue?: QueueBillItem[]) => {
     setIsProcessing(true);
+    setScanError(null);
     setProcessingStatus('✨ Gemini AI is analyzing receipt items, fees & discounts...');
 
     try {
-      const updated = [...itemsToScan];
-      for (let idx = 0; idx < updated.length; idx++) {
-        const item = updated[idx];
-        const optimizedImage = await compressImageForAI(item.originalPreview, 1400, 0.85);
-        const aiResult = await apiService.bills.parseAI(optimizedImage, apiKeyToUse || undefined);
+      const updatedMap = new Map<string, QueueBillItem>();
+      for (let idx = 0; idx < itemsToScan.length; idx++) {
+        const item = { ...itemsToScan[idx] };
+        const aiResult = await apiService.bills.parseAI(item.originalPreview, apiKeyToUse || undefined);
 
         if (aiResult) {
           if (aiResult.storeName) item.storeName = aiResult.storeName;
@@ -330,18 +331,24 @@ export const BillUploadModal: React.FC = () => {
           }
           item.scannedWith = 'ai';
         }
+        updatedMap.set(item.id, item);
       }
 
-      setBillQueue(updated);
+      const sourceQueue = baseQueue || billQueue;
+      setBillQueue(sourceQueue.map((q) => updatedMap.get(q.id) || q));
       setStep('review');
     } catch (err: any) {
       console.error('AI Vision parsing failed:', err);
-      setBillQueue(itemsToScan);
+      if (baseQueue) {
+        setBillQueue(baseQueue);
+      }
       setStep('review');
-      const msg = err.message || '';
+      const msg = err.message || 'AI receipt scan failed. Try Re-scan or Offline OCR.';
       if (msg.toLowerCase().includes('api key') || msg.toLowerCase().includes('gemini api key is required')) {
         setKeyPendingAction(() => () => handleRunAIVision(itemsToScan.length === 1 ? currentQueueIndex : undefined));
         setShowKeyModal(true);
+      } else {
+        setScanError(msg);
       }
     } finally {
       setIsProcessing(false);
@@ -354,6 +361,7 @@ export const BillUploadModal: React.FC = () => {
       const filesArr = Array.from(e.target.files);
       const defaultPayer = activeMembers.find((m) => m.isYou)?.id || activeMembers[0]?.id || '';
       setIsProcessing(true);
+      setScanError(null);
       setProcessingStatus('Reading and preparing receipt images...');
 
       try {
@@ -367,8 +375,8 @@ export const BillUploadModal: React.FC = () => {
             reader.readAsDataURL(file);
           });
 
-          // Ultra-fast 15ms downscale to ~1400px (slashes 8MB phone photo down to ~200KB instantly)
-          const fastPreview = await compressImageForAI(rawPreview, 1400, 0.85);
+          // Ultra-fast 15ms downscale to ~1600px (slashes 8MB phone photo down to ~250KB while keeping crisp receipt text)
+          const fastPreview = await compressImageForAI(rawPreview, 1600, 0.88);
 
           queueItems.push({
             id: `queue-${Date.now()}-${idx}`,
@@ -392,9 +400,10 @@ export const BillUploadModal: React.FC = () => {
 
         // Instantly analyze receipt with Gemini AI
         const apiKey = settings.geminiApiKey || localStorage.getItem('sharesplit_gemini_api_key') || geminiKeyInput.trim();
-        await runAIScanOnItems(queueItems, apiKey);
-      } catch (err) {
+        await runAIScanOnItems(queueItems, apiKey, queueItems);
+      } catch (err: any) {
         console.error('Image pre-processing failed:', err);
+        setScanError(err.message || 'Could not process image file.');
       } finally {
         setIsProcessing(false);
         setProcessingStatus('');
@@ -407,6 +416,7 @@ export const BillUploadModal: React.FC = () => {
     if (indices.length === 0) return;
 
     setIsProcessing(true);
+    setScanError(null);
     setProcessingStatus('Reading receipt items with Enhanced Local OCR...');
 
     try {
@@ -444,8 +454,9 @@ export const BillUploadModal: React.FC = () => {
 
       setBillQueue(updated);
       setStep('review');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Local OCR failed:', err);
+      setScanError(err.message || 'Offline OCR could not read text from this image.');
       setStep('review');
     } finally {
       setIsProcessing(false);
@@ -454,7 +465,7 @@ export const BillUploadModal: React.FC = () => {
   };
 
   const handleRunAIVision = async (targetIndex?: number) => {
-    const apiKey = localStorage.getItem('sharesplit_gemini_api_key') || geminiKeyInput.trim();
+    const apiKey = settings.geminiApiKey || localStorage.getItem('sharesplit_gemini_api_key') || geminiKeyInput.trim();
     const indices = targetIndex !== undefined ? [targetIndex] : billQueue.map((_, i) => i);
     if (indices.length === 0) return;
 
@@ -691,6 +702,7 @@ export const BillUploadModal: React.FC = () => {
 
   const handleResetModal = () => {
     setBillQueue([]);
+    setScanError(null);
     setStep('upload');
     closeModal();
   };
@@ -925,6 +937,17 @@ export const BillUploadModal: React.FC = () => {
                 </div>
               )}
 
+              {/* Error Banner when AI scan fails */}
+              {scanError && !isProcessing && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="font-bold">AI Scan Error</p>
+                    <p className="text-[11px] break-words opacity-90">{scanError}</p>
+                  </div>
+                </div>
+              )}
+
               {/* Expense Metadata Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="min-w-0">
@@ -1022,6 +1045,14 @@ export const BillUploadModal: React.FC = () => {
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         <span>Scan with Gemini AI</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRunLocalOCR(currentQueueIndex)}
+                        className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl inline-flex items-center gap-1.5"
+                      >
+                        <Cpu className="w-3.5 h-3.5" />
+                        <span>Offline OCR</span>
                       </button>
                       <button
                         type="button"

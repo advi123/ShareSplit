@@ -292,6 +292,9 @@ export const BillUploadModal: React.FC = () => {
 
   useEffect(() => {
     const savedKey = settings.geminiApiKey || localStorage.getItem('sharesplit_gemini_api_key') || '';
+    if (settings.geminiApiKey) {
+      localStorage.setItem('sharesplit_gemini_api_key', settings.geminiApiKey);
+    }
     setGeminiKeyInput(savedKey);
   }, [settings.geminiApiKey]);
 

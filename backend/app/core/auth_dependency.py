@@ -56,33 +56,43 @@ def get_optional_current_user(
 
 def get_active_group_id(
     x_group_id: str | None = Header(None, alias="X-Group-Id"),
-    user: User | None = Depends(get_optional_current_user),
+    auth: HTTPAuthorizationCredentials | None = Depends(security_scheme),
     db: Session = Depends(get_db)
 ) -> str:
     """
-    Resolve the active group_id:
+    Resolve the active group_id in a single query:
     1. If user is authenticated and provided X-Group-Id: verifies membership.
     2. If user is authenticated and didn't provide X-Group-Id: uses user's first group.
     3. If user is unauthenticated or has no groups: falls back to default-group.
     """
-    if user:
-        # Check user's group memberships
-        user_groups = db.query(UserGroup).filter(
-            UserGroup.user_id == user.id,
-            UserGroup.is_active == True
-        ).all()
-        
-        valid_group_ids = [ug.group_id for ug in user_groups]
-        
-        if x_group_id and x_group_id in valid_group_ids:
-            return x_group_id
-        
-        if valid_group_ids:
-            return valid_group_ids[0]
+    if auth:
+        try:
+            payload = decode_access_token(auth.credentials)
+            if payload and "sub" in payload:
+                user_id = payload["sub"]
+                user_groups = (
+                    db.query(UserGroup.group_id)
+                    .join(User, UserGroup.user_id == User.id)
+                    .filter(
+                        UserGroup.user_id == user_id,
+                        User.is_active == True,
+                        UserGroup.is_active == True,
+                    )
+                    .all()
+                )
+                valid_group_ids = [ug[0] for ug in user_groups]
+
+                if x_group_id and x_group_id in valid_group_ids:
+                    return x_group_id
+
+                if valid_group_ids:
+                    return valid_group_ids[0]
+        except Exception:
+            pass
 
     # Backward compatibility / fallback
     if x_group_id:
-        group_exists = db.query(Group).filter(Group.id == x_group_id).first()
+        group_exists = db.query(Group.id).filter(Group.id == x_group_id).first()
         if group_exists:
             return x_group_id
             

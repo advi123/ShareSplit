@@ -137,19 +137,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsInitializing(true);
     const token = localStorage.getItem('sharesplit_token');
     if (token) {
+      const savedGroupId = localStorage.getItem('sharesplit_active_group_id');
       try {
-        const authData = await apiService.auth.getMe();
-        setUser(authData.user);
-        setUserGroups(authData.groups);
-        if (authData.active_group_id) {
-          setActiveGroupId(authData.active_group_id);
-          localStorage.setItem('sharesplit_active_group_id', authData.active_group_id);
+        if (savedGroupId) {
+          // Run auth check and group data fetch in parallel to cut startup time in half
+          const [authData] = await Promise.all([
+            apiService.auth.getMe(),
+            loadAllData()
+          ]);
+          setUser(authData.user);
+          setUserGroups(authData.groups);
+          if (authData.active_group_id && authData.active_group_id !== savedGroupId) {
+            const hasSavedGroup = authData.groups.some((g) => g.id === savedGroupId);
+            if (!hasSavedGroup) {
+              setActiveGroupId(authData.active_group_id);
+              localStorage.setItem('sharesplit_active_group_id', authData.active_group_id);
+              await loadAllData();
+            }
+          }
+        } else {
+          const authData = await apiService.auth.getMe();
+          setUser(authData.user);
+          setUserGroups(authData.groups);
+          if (authData.active_group_id) {
+            setActiveGroupId(authData.active_group_id);
+            localStorage.setItem('sharesplit_active_group_id', authData.active_group_id);
+          }
+          await loadAllData();
         }
-        await loadAllData();
-      } catch (err) {
+      } catch (err: any) {
         console.warn('Auto auth validation failed:', err);
-        apiService.auth.logout();
-        setUser(null);
+        if (err?.status === 401 || err?.status === 403) {
+          apiService.auth.logout();
+          localStorage.removeItem(CACHE_KEY);
+          setUser(null);
+        }
       }
     } else {
       setUser(null);
@@ -211,7 +233,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveGroupId(res.active_group_id);
     closeModal();
     showToast(`Welcome back, ${res.user.name}!`, 'success');
-    await loadAllData();
+    // Fetch workspace data right away without locking the login button spinner
+    void loadAllData();
   };
 
   const register = async (email: string, password: string, name: string, groupName?: string, inviteCode?: string) => {
@@ -221,7 +244,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveGroupId(res.active_group_id);
     closeModal();
     showToast(`Welcome to ShareSplit, ${res.user.name}!`, 'success');
-    await loadAllData();
+    void loadAllData();
   };
 
   const resetPassword = async (email: string, newPassword: string) => {
@@ -231,7 +254,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveGroupId(res.active_group_id);
     closeModal();
     showToast(`Password updated! Welcome back, ${res.user.name}!`, 'success');
-    await loadAllData();
+    void loadAllData();
   };
 
   const sendResetOTP = async (email: string) => {
@@ -249,12 +272,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveGroupId(res.active_group_id);
     closeModal();
     showToast(`Password updated! Welcome back, ${res.user.name}!`, 'success');
-    await loadAllData();
+    void loadAllData();
   };
 
 
   const logout = () => {
     apiService.auth.logout();
+    localStorage.removeItem(CACHE_KEY);
     setUser(null);
     setUserGroups([]);
     setActiveGroupId('default-group');

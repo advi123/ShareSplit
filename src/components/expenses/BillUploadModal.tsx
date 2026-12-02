@@ -878,30 +878,30 @@ export const BillUploadModal: React.FC = () => {
           {currentBill && (
             <div className="space-y-4">
               {/* Receipt Preview Card with Image Enhancement Toggle */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <img
                     src={currentBill.useEnhanced ? currentBill.enhancedPreview : currentBill.originalPreview}
                     alt="Receipt Thumbnail"
-                    className="w-12 h-14 object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+                    className="w-11 h-13 sm:w-12 sm:h-14 object-cover rounded-lg border border-slate-200 dark:border-slate-700 shrink-0"
                   />
-                  <div>
-                    <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <div className="min-w-0 flex-1">
+                    <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate" title={currentBill.file.name}>
                       {currentBill.file.name}
                     </h5>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-500 truncate">
                       {currentBill.useEnhanced ? 'Contrast Enhanced (OCR optimized)' : 'Original Photo'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
                   <button
                     type="button"
                     onClick={toggleEnhancedImage}
-                    className="px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-1 hover:bg-slate-100"
+                    className="flex-1 sm:flex-initial justify-center px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg flex items-center gap-1 hover:bg-slate-100 whitespace-nowrap"
                   >
-                    {currentBill.useEnhanced ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {currentBill.useEnhanced ? <Eye className="w-3.5 h-3.5 shrink-0" /> : <EyeOff className="w-3.5 h-3.5 shrink-0" />}
                     <span>{currentBill.useEnhanced ? 'View Original' : 'View Enhanced'}</span>
                   </button>
 
@@ -909,9 +909,9 @@ export const BillUploadModal: React.FC = () => {
                     type="button"
                     onClick={() => handleRunAIVision(currentQueueIndex)}
                     disabled={isProcessing}
-                    className="px-3 py-1 text-[11px] font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-lg flex items-center gap-1 shadow-xs"
+                    className="flex-1 sm:flex-initial justify-center px-3 py-1.5 text-[11px] font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-lg flex items-center gap-1 shadow-xs whitespace-nowrap"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>Re-scan</span>
                   </button>
                 </div>
@@ -920,14 +920,14 @@ export const BillUploadModal: React.FC = () => {
               {/* Status Banner when scanning */}
               {isProcessing && (
                 <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-xs font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-2.5 animate-pulse">
-                  <RefreshCw className="w-4 h-4 animate-spin text-purple-600" />
-                  <span>{processingStatus}</span>
+                  <RefreshCw className="w-4 h-4 animate-spin text-purple-600 shrink-0" />
+                  <span className="min-w-0 break-words">{processingStatus}</span>
                 </div>
               )}
 
               {/* Expense Metadata Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Store / Expense Name
                   </label>
@@ -935,11 +935,11 @@ export const BillUploadModal: React.FC = () => {
                     type="text"
                     value={currentBill.storeName}
                     onChange={(e) => updateCurrentBillField('storeName', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Expense Date
                   </label>
@@ -948,18 +948,18 @@ export const BillUploadModal: React.FC = () => {
                     max={todayStr}
                     value={currentBill.date}
                     onChange={(e) => updateCurrentBillField('date', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Paid By
                   </label>
                   <select
                     value={currentBill.paidBy}
                     onChange={(e) => updateCurrentBillField('paidBy', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   >
                     {activeMembers.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -969,14 +969,14 @@ export const BillUploadModal: React.FC = () => {
                   </select>
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     Category
                   </label>
                   <select
                     value={currentBill.category}
                     onChange={(e) => updateCurrentBillField('category', e.target.value as ExpenseCategory)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   >
                     <option value="Blinkit">Blinkit</option>
                     <option value="Groceries">Groceries</option>
@@ -992,14 +992,14 @@ export const BillUploadModal: React.FC = () => {
 
               {/* Extracted Bill Items */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
                     Extracted Items ({currentBill.items.length})
                   </span>
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                    className="flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400 shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Item</span>
@@ -1007,14 +1007,14 @@ export const BillUploadModal: React.FC = () => {
                 </div>
 
                 {currentBill.items.length === 0 ? (
-                  <div className="p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-3">
+                  <div className="p-5 sm:p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 space-y-3">
                     <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                       No items were automatically detected from this image.
                     </p>
                     <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                       Smartphone photos with shadows or thermal receipt paper read best with Gemini AI.
                     </p>
-                    <div className="flex items-center justify-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() => handleRunAIVision(currentQueueIndex)}
@@ -1036,39 +1036,45 @@ export const BillUploadModal: React.FC = () => {
                   currentBill.items.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2"
+                      className="p-3 sm:p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 overflow-hidden"
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-bold text-slate-400">#{idx + 1}</span>
-                        <input
-                          type="text"
-                          value={item.name}
-                          onChange={(e) => updateItemInCurrentBill(item.id, 'name', e.target.value)}
-                          className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                        />
-                        <div className="flex items-center gap-1">
-                          <span className="text-xs text-slate-500 font-bold">{currency}</span>
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-1 min-w-0 w-full sm:w-auto">
+                          <span className="text-[11px] font-bold text-slate-400 shrink-0">#{idx + 1}</span>
                           <input
-                            type="number"
-                            step="any"
-                            value={item.amount || ''}
-                            onChange={(e) => updateItemInCurrentBill(item.id, 'amount', e.target.value)}
-                            className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100"
+                            type="text"
+                            value={item.name}
+                            onChange={(e) => updateItemInCurrentBill(item.id, 'name', e.target.value)}
+                            className="flex-1 min-w-0 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                           />
                         </div>
-                        <button
-                          onClick={() => handleDeleteItem(item.id)}
-                          className="p-1 text-slate-400 hover:text-rose-600"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pl-5 sm:pl-0 shrink-0">
+                          <div className="flex items-center gap-1">
+                            <span className="text-xs text-slate-500 font-bold">{currency}</span>
+                            <input
+                              type="number"
+                              step="any"
+                              value={item.amount || ''}
+                              onChange={(e) => updateItemInCurrentBill(item.id, 'amount', e.target.value)}
+                              className="w-24 sm:w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteItem(item.id)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 shrink-0"
+                            title="Remove item"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      <div className="flex items-start sm:items-center gap-2">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-1 sm:mt-0 shrink-0">
                           For:
                         </span>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-1.5 min-w-0 flex-1">
                           {activeMembers.map((m) => {
                             const isChecked = item.participants.includes(m.id);
                             return (
@@ -1096,7 +1102,7 @@ export const BillUploadModal: React.FC = () => {
 
               {/* Delivery Fee, Handling Fee & Discount Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     Delivery & Surge Fee ({currency})
                   </label>
@@ -1106,11 +1112,11 @@ export const BillUploadModal: React.FC = () => {
                     value={currentBill.deliveryFee || ''}
                     placeholder="0"
                     onChange={(e) => updateCurrentBillField('deliveryFee', parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     Handling Charge ({currency})
                   </label>
@@ -1120,11 +1126,11 @@ export const BillUploadModal: React.FC = () => {
                     value={currentBill.handlingFee || ''}
                     placeholder="0"
                     onChange={(e) => updateCurrentBillField('handlingFee', parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   />
                 </div>
 
-                <div>
+                <div className="min-w-0">
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     Discount / Coupon ({currency})
                   </label>
@@ -1134,14 +1140,14 @@ export const BillUploadModal: React.FC = () => {
                     value={currentBill.discount || ''}
                     placeholder="0"
                     onChange={(e) => updateCurrentBillField('discount', parseFloat(e.target.value) || 0)}
-                    className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                    className="w-full min-w-0 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                   />
                 </div>
               </div>
 
               {/* Total Card & Submit Action */}
-              <div className="p-4 rounded-xl bg-brand-50/70 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 flex items-center justify-between">
-                <div>
+              <div className="p-3.5 sm:p-4 rounded-xl bg-brand-50/70 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0">
                   <span className="text-[11px] font-bold text-brand-800 dark:text-brand-300 uppercase tracking-wider">
                     Total for Bill #{currentQueueIndex + 1}
                   </span>
@@ -1153,7 +1159,7 @@ export const BillUploadModal: React.FC = () => {
                 <button
                   onClick={handleSaveAllExpenses}
                   disabled={isSaving || currentFinalTotal <= 0}
-                  className="px-6 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 rounded-xl shadow-2xs transition-colors duration-150 disabled:opacity-40"
+                  className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-100 dark:text-slate-900 rounded-xl shadow-2xs transition-colors duration-150 disabled:opacity-40 shrink-0"
                 >
                   {isSaving ? 'Saving...' : `Save All ${billQueue.length} Expense(s)`}
                 </button>

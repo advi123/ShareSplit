@@ -77,7 +77,9 @@ async function handleResponse(res: Response) {
       const err = await res.json();
       detail = err.detail || detail;
     } catch {}
-    throw new Error(detail);
+    const error = new Error(detail) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
   if (res.status === 204) {
     return null;

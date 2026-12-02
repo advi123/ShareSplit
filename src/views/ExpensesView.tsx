@@ -211,27 +211,27 @@ export const ExpensesView: React.FC = () => {
         </div>
 
         {/* Date Range Row */}
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+          <div className="flex flex-col xs:flex-row xs:items-center gap-2 w-full sm:w-auto min-w-0">
+            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold shrink-0">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
               <span>Date Range:</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 w-full xs:w-auto min-w-0">
               <input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 title="Start Date"
-                className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-slate-800 dark:text-slate-200"
+                className="flex-1 min-w-0 sm:flex-initial px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-slate-800 dark:text-slate-200"
               />
-              <span className="text-xs text-slate-400">to</span>
+              <span className="text-xs text-slate-400 shrink-0">to</span>
               <input
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 title="End Date"
-                className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-slate-800 dark:text-slate-200"
+                className="flex-1 min-w-0 sm:flex-initial px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850 text-slate-800 dark:text-slate-200"
               />
             </div>
           </div>

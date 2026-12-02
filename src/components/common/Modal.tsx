@@ -70,7 +70,7 @@ export const Modal: React.FC<Props> = ({
         </div>
 
         {/* Content Body */}
-        <div className="p-5 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="p-3.5 sm:p-5 max-h-[82vh] overflow-y-auto overflow-x-hidden">{children}</div>
       </div>
     </div>
   );

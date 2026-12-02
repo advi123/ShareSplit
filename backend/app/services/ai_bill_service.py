@@ -6,11 +6,10 @@ from fastapi import HTTPException
 
 # In-memory cached model list to avoid repeated ListModels network roundtrips
 _CACHED_MODELS: list[str] = [
-    "gemini-3.8-flash",
-    "gemini-3.5-flash",
-    "gemini-3.7-flash",
     "gemini-2.5-flash",
-    "gemini-flash-latest"
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+    "gemini-2.0-flash",
 ]
 
 async def refresh_available_gemini_models(key: str) -> list[str]:
@@ -25,8 +24,13 @@ async def refresh_available_gemini_models(key: str) -> list[str]:
                 discovered = []
                 for m in models:
                     methods = m.get("supportedGenerationMethods", [])
+                    name = m["name"].replace("models/", "")
+                    # Skip non-vision / TTS / embedding / image-gen-only models
+                    lower_name = name.lower()
+                    if any(skip in lower_name for skip in ("tts", "embedding", "imagen", "veo", "aqa", "-image")):
+                        continue
                     if "generateContent" in methods:
-                        discovered.append(m["name"].replace("models/", ""))
+                        discovered.append(name)
 
                 if discovered:
                     flash_models = [m for m in discovered if "flash" in m.lower()]
@@ -105,7 +109,7 @@ Format your output as strict JSON with this exact schema:
         }],
         "generationConfig": {
             "temperature": 0.1,
-            "maxOutputTokens": 1024,
+            "maxOutputTokens": 4096,
             "response_mime_type": "application/json"
         }
     }
@@ -114,7 +118,7 @@ Format your output as strict JSON with this exact schema:
     models_to_try = list(_CACHED_MODELS)
     tried_refresh = False
 
-    async with httpx.AsyncClient(timeout=25.0) as client:
+    async with httpx.AsyncClient(timeout=35.0) as client:
         i = 0
         while i < len(models_to_try):
             model_name = models_to_try[i]
@@ -126,7 +130,10 @@ Format your output as strict JSON with this exact schema:
                     data = resp.json()
                     candidates = data.get("candidates", [])
                     if candidates:
-                        text_content = candidates[0]["content"]["parts"][0]["text"]
+                        parts = candidates[0].get("content", {}).get("parts", [])
+                        # Pick the last non-thought text part if thinking parts are returned
+                        text_parts = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought")]
+                        text_content = text_parts[-1] if text_parts else (parts[0].get("text", "") if parts else "")
                         clean_text = text_content.strip()
                         if clean_text.startswith("```json"):
                             clean_text = clean_text[7:]

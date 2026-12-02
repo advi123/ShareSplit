@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session
 from typing import List
 import os
 from app.core.database import get_db
+from app.core.auth_dependency import get_active_group_id
 from app.schemas.bill import Bill
 import app.repositories.bill_repository as bill_repo
+import app.repositories.group_repository as group_repo
 import app.services.bill_service as bill_service
 import app.services.group_service as group_service
 import app.services.ai_bill_service as ai_bill_service
@@ -23,9 +25,14 @@ router = APIRouter(prefix="/bills", tags=["bills"])
 async def parse_receipt_ai(
     req: AIParsingRequest,
     x_gemini_key: str | None = Header(None, alias="X-Gemini-Key"),
+    group_id: str = Depends(get_active_group_id),
     db: Session = Depends(get_db)
 ):
     api_key = req.api_key or x_gemini_key
+    if not api_key:
+        active_group = group_repo.get_group(db, group_id)
+        if active_group and active_group.gemini_api_key:
+            api_key = active_group.gemini_api_key
     if not api_key:
         group = group_service.get_or_create_default_group(db)
         api_key = group.gemini_api_key

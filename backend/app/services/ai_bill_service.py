@@ -6,10 +6,11 @@ from fastapi import HTTPException
 
 # In-memory cached model list to avoid repeated ListModels network roundtrips
 _CACHED_MODELS: list[str] = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3-flash-preview",
     "gemini-flash-latest",
-    "gemini-2.0-flash",
 ]
 
 async def refresh_available_gemini_models(key: str) -> list[str]:
@@ -25,18 +26,19 @@ async def refresh_available_gemini_models(key: str) -> list[str]:
                 for m in models:
                     methods = m.get("supportedGenerationMethods", [])
                     name = m["name"].replace("models/", "")
-                    # Skip non-vision / TTS / embedding / image-gen-only models
+                    # Skip non-vision / TTS / embedding / image-gen-only / deprecated 2.5 models
                     lower_name = name.lower()
-                    if any(skip in lower_name for skip in ("tts", "embedding", "imagen", "veo", "aqa", "-image")):
+                    if any(skip in lower_name for skip in ("tts", "embedding", "imagen", "veo", "aqa", "-image", "gemini-2.5", "gemini-2.0")):
                         continue
                     if "generateContent" in methods:
                         discovered.append(name)
 
                 if discovered:
-                    flash_models = [m for m in discovered if "flash" in m.lower()]
+                    lite_models = [m for m in discovered if "flash-lite" in m.lower()]
+                    flash_models = [m for m in discovered if "flash" in m.lower() and m not in lite_models]
                     pro_models = [m for m in discovered if "pro" in m.lower()]
-                    other_models = [m for m in discovered if m not in flash_models and m not in pro_models]
-                    _CACHED_MODELS = flash_models + pro_models + other_models
+                    other_models = [m for m in discovered if m not in lite_models and m not in flash_models and m not in pro_models]
+                    _CACHED_MODELS = lite_models + flash_models + pro_models + other_models
                     return _CACHED_MODELS
             elif resp.status_code == 400:
                 err_msg = resp.json().get("error", {}).get("message", "API key invalid")

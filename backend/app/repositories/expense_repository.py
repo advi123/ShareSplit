@@ -51,7 +51,10 @@ def get_expenses(
     return query.order_by(Expense.date.desc(), Expense.created_at.desc()).all()
 
 def create_expense(db: Session, group_id: str, week_id: str, expense_id: str, expense_in: ExpenseCreate) -> Expense:
-    payer = db.query(Member).filter(Member.id == expense_in.paid_by).first()
+    group_members = {
+        m.id: m for m in db.query(Member).filter(Member.group_id == group_id).all()
+    }
+    payer = group_members.get(expense_in.paid_by)
     if not payer:
         raise ValueError("Payer not found")
         
@@ -70,8 +73,7 @@ def create_expense(db: Session, group_id: str, week_id: str, expense_id: str, ex
     )
     
     if expense_in.type == "simple" and expense_in.participants:
-        participants = db.query(Member).filter(Member.id.in_(expense_in.participants)).all()
-        db_expense.participants = participants
+        db_expense.participants = [group_members[p_id] for p_id in expense_in.participants if p_id in group_members]
         
     db.add(db_expense)
     db.flush()
@@ -85,8 +87,7 @@ def create_expense(db: Session, group_id: str, week_id: str, expense_id: str, ex
                 name=item.name,
                 amount=item.amount
             )
-            item_participants = db.query(Member).filter(Member.id.in_(item.participants)).all()
-            db_item.participants = item_participants
+            db_item.participants = [group_members[p_id] for p_id in item.participants if p_id in group_members]
             db.add(db_item)
             
     db.commit()
@@ -98,6 +99,10 @@ def update_expense(db: Session, expense_id: str, week_id: str, expense_in: Expen
     if not db_expense:
         return None
         
+    group_members = {
+        m.id: m for m in db.query(Member).filter(Member.group_id == db_expense.group_id).all()
+    }
+
     db_expense.week_id = week_id
     db_expense.date = expense_in.date
     db_expense.description = expense_in.description
@@ -110,8 +115,7 @@ def update_expense(db: Session, expense_id: str, week_id: str, expense_in: Expen
     
     db_expense.participants = []
     if expense_in.type == "simple" and expense_in.participants:
-        participants = db.query(Member).filter(Member.id.in_(expense_in.participants)).all()
-        db_expense.participants = participants
+        db_expense.participants = [group_members[p_id] for p_id in expense_in.participants if p_id in group_members]
         
     for item in db_expense.items:
         db.delete(item)
@@ -126,8 +130,7 @@ def update_expense(db: Session, expense_id: str, week_id: str, expense_in: Expen
                 name=item.name,
                 amount=item.amount
             )
-            item_participants = db.query(Member).filter(Member.id.in_(item.participants)).all()
-            db_item.participants = item_participants
+            db_item.participants = [group_members[p_id] for p_id in item.participants if p_id in group_members]
             db.add(db_item)
             
     db.commit()

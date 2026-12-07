@@ -276,7 +276,7 @@ interface QueueBillItem {
 }
 
 export const BillUploadModal: React.FC = () => {
-  const { activeModal, closeModal, members, settings, saveBill, currentWeek } = useApp();
+  const { activeModal, closeModal, members, settings, saveBill, loadAllData, currentWeek, showToast } = useApp();
 
   const [step, setStep] = useState<'upload' | 'review'>('upload');
   const [billQueue, setBillQueue] = useState<QueueBillItem[]>([]);
@@ -693,7 +693,10 @@ export const BillUploadModal: React.FC = () => {
       }
 
       closeModal();
-      window.location.reload();
+      showToast(`Saved ${billQueue.length} receipt expense(s)!`, 'success');
+      setBillQueue([]);
+      setStep('upload');
+      void loadAllData();
     } catch (err: any) {
       console.error('Failed to save bill or expense record:', err);
       alert(`Could not save expense: ${err.message || 'Please verify item amounts'}`);

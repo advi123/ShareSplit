@@ -29,7 +29,7 @@ export const ExpenseDetailModal: React.FC = () => {
   const handleToggleSettledInModal = () => {
     const nextSettled = !selectedExpense.isSettled;
     const updated = { ...selectedExpense, isSettled: nextSettled };
-    addOrUpdateExpense(updated);
+    addOrUpdateExpense(updated, false, true);
     if (nextSettled) {
       showToast(`Marked "${selectedExpense.description}" as settled mid-way (excluded from debt accounting)`);
     } else {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, Moon, Sun, Settings as SettingsIcon, ChevronDown, User as UserIcon, LogOut, LogIn, Key, Copy, Check } from 'lucide-react';
+import { Calendar, Moon, Sun, Settings as SettingsIcon, ChevronDown, User as UserIcon, LogOut, LogIn, Key, Copy, Check, Wallet } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const Header: React.FC = () => {
@@ -90,8 +90,22 @@ export const Header: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Settings, Theme & User Account+Logout at the far right end */}
+        {/* Right: My Tracker (mobile quick shortcut), Settings, Theme & User Account+Logout at the far right end */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {/* Mobile My Tracker shortcut */}
+          <button
+            onClick={() => setActiveSection('my-tracker')}
+            className={`lg:hidden flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+              activeSection === 'my-tracker'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                : 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+            }`}
+            title="My Personal Expense Tracker"
+          >
+            <Wallet className={`w-3.5 h-3.5 shrink-0 ${activeSection === 'my-tracker' ? 'text-emerald-600 dark:text-emerald-400' : 'text-emerald-600 dark:text-emerald-400'}`} />
+            <span className="hidden xs:inline">My Tracker</span>
+          </button>
+
           {/* Settings button */}
           <button
             onClick={() => setActiveSection('settings')}

@@ -92,12 +92,14 @@ export const HistoryView: React.FC = () => {
             const weekExp = expenses.filter((e) => e.weekId === week.id);
 
             // Compute dynamic weekly settlement values on the fly for history display
-            const netBalancesMap = calculateNetBalances(weekExp, members, true);
+            // Only ignore mid-way settled flags for already closed/archived weeks; unclosed active weeks exclude them
+            const ignoreSettledFlag = !isCurrent && !isPastActive;
+            const netBalancesMap = calculateNetBalances(weekExp, members, ignoreSettledFlag);
             const netBalancesNumeric: Record<string, number> = {};
             Object.entries(netBalancesMap).forEach(([pId, val]) => {
               netBalancesNumeric[pId] = val.netBalance;
             });
-            const computedTransactions = simplifyDebts(netBalancesNumeric, weekExp, members, true);
+            const computedTransactions = simplifyDebts(netBalancesNumeric, weekExp, members, ignoreSettledFlag);
 
             return (
               <div

@@ -228,7 +228,7 @@ export const CustomSettlementCard: React.FC = () => {
                       </div>
 
                       <div className="text-2xl font-black text-brand-400 tracking-tight">
-                        {currency}{tx.amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {currency}{Math.round(tx.amount).toLocaleString('en-IN')}
                       </div>
                     </div>
                   );

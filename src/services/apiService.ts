@@ -1,4 +1,4 @@
-import { Person, Expense, Week, GroupSettings, Bill, AuthResponse, GroupBrief } from '../types';
+import { Person, Expense, Week, GroupSettings, Bill, AuthResponse, GroupBrief, MyTrackerSummary, TrackerEntry } from '../types';
 
 export const BASE_URL = (import.meta.env.VITE_API_URL as string) || 'http://127.0.0.1:8000/api';
 
@@ -751,6 +751,53 @@ export const apiService = {
     async getCustom(fromDate: string, toDate: string) {
       const res = await authFetch(`${BASE_URL}/settlements/custom?from_date=${fromDate}&to_date=${toDate}`);
       return handleResponse(res);
+    }
+  },
+
+  myTracker: {
+    async getMonthly(month: string): Promise<MyTrackerSummary> {
+      const res = await authFetch(`${BASE_URL}/my-tracker?month=${encodeURIComponent(month)}`);
+      return handleResponse(res);
+    },
+
+    async addPersonal(data: {
+      date: string;
+      description: string;
+      category: string;
+      amount: number;
+      notes?: string;
+    }): Promise<TrackerEntry> {
+      const res = await authFetch(`${BASE_URL}/my-tracker/personal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      return handleResponse(res);
+    },
+
+    async updatePersonal(
+      id: string,
+      data: {
+        date?: string;
+        description?: string;
+        category?: string;
+        amount?: number;
+        notes?: string;
+      }
+    ): Promise<TrackerEntry> {
+      const res = await authFetch(`${BASE_URL}/my-tracker/personal/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      return handleResponse(res);
+    },
+
+    async deletePersonal(id: string): Promise<void> {
+      const res = await authFetch(`${BASE_URL}/my-tracker/personal/${id}`, {
+        method: 'DELETE'
+      });
+      await handleResponse(res);
     }
   }
 };

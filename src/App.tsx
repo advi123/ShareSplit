@@ -13,6 +13,7 @@ import { WeeklySettlementView } from './views/WeeklySettlementView';
 import { HistoryView } from './views/HistoryView';
 import { MembersView } from './views/MembersView';
 import { SettingsView } from './views/SettingsView';
+import { MyTrackerView } from './views/MyTrackerView';
 import { AuthView } from './views/AuthView';
 
 import { AddExpenseModal } from './components/expenses/AddExpenseModal';
@@ -46,6 +47,8 @@ const MainLayout: React.FC = () => {
         return <MembersView />;
       case 'settings':
         return <SettingsView />;
+      case 'my-tracker':
+        return <MyTrackerView />;
       default:
         return <DashboardView />;
     }

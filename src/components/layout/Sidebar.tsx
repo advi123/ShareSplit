@@ -9,7 +9,8 @@ import {
   History,
   Users,
   Settings,
-  Upload
+  Upload,
+  Wallet
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { NavSection } from '../../types';
@@ -40,9 +41,9 @@ export const Sidebar: React.FC = () => {
   const navItems = isTrip ? tripNavItems : homeNavItems;
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 min-h-screen shrink-0 sticky top-0 h-screen z-20">
+    <aside className="hidden lg:flex flex-col w-64 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 sticky top-0 h-screen self-start z-20">
       {/* Brand Header */}
-      <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+      <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
           {isTrip ? (
             <div className="w-9 h-9 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center font-extrabold text-lg shadow-sm">
@@ -84,10 +85,10 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Clean White / Neutral Action Buttons */}
-      <div className="p-4 space-y-2">
+      <div className="p-3.5 space-y-2 shrink-0">
         <button
           onClick={() => openModal('add-expense')}
-          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all active:scale-[0.98] cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all active:scale-[0.98] cursor-pointer"
         >
           <PlusCircle className="w-4 h-4" />
           <span>{isTrip ? 'Add Trip Expense' : 'Add Expense'}</span>
@@ -95,7 +96,7 @@ export const Sidebar: React.FC = () => {
         {!isTrip && (
           <button
             onClick={() => openModal('upload-bill')}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-50 dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl border border-slate-200/80 dark:border-slate-800 transition-all cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-slate-50 dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold text-xs rounded-xl border border-slate-200/80 dark:border-slate-800 transition-all cursor-pointer"
           >
             <Upload className="w-4 h-4 text-slate-500" />
             <span>Upload Bill</span>
@@ -104,8 +105,8 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Navigation List */}
-      <nav className="flex-1 px-3 py-2 space-y-1 overflow-y-auto">
-        <div className="px-3 pt-2 pb-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+      <nav className="flex-1 px-3 py-1.5 space-y-1 overflow-y-auto">
+        <div className="px-3 pt-1 pb-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
           Main Menu
         </div>
         {navItems.map((item) => {
@@ -114,7 +115,7 @@ export const Sidebar: React.FC = () => {
             <button
               key={item.id}
               onClick={() => setActiveSection(item.id)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+              className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 ${
                 isActive
                   ? 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100 font-bold border border-slate-200 dark:border-slate-700 shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-850 hover:text-slate-900 dark:hover:text-slate-200'
@@ -127,6 +128,33 @@ export const Sidebar: React.FC = () => {
             </button>
           );
         })}
+
+        {/* Personal Section */}
+        <div className="px-3 pt-4 pb-1 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+          Personal
+        </div>
+        <button
+          onClick={() => setActiveSection('my-tracker')}
+          className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
+            activeSection === 'my-tracker'
+              ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800/60 shadow-2xs'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-850 hover:text-slate-900 dark:hover:text-slate-200'
+          }`}
+        >
+          <span className={activeSection === 'my-tracker' ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'}>
+            <Wallet className="w-4 h-4" />
+          </span>
+          <span>My Tracker</span>
+          <span
+            className={`ml-auto px-1.5 py-0.5 text-[9px] font-bold rounded ${
+              activeSection === 'my-tracker'
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+            }`}
+          >
+            Me
+          </span>
+        </button>
       </nav>
     </aside>
   );

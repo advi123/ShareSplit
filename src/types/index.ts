@@ -112,7 +112,45 @@ export type NavSection =
   | 'weekly-settlement'
   | 'history'
   | 'members'
-  | 'settings';
+  | 'settings'
+  | 'my-tracker';
+
+export interface TrackerEntry {
+  id: string;
+  source_type: 'group' | 'personal';
+  date: string;
+  description: string;
+  category: string;
+  my_share: number;
+  total_amount: number;
+  group_id?: string | null;
+  group_name?: string | null;
+  group_type?: string | null;
+  paid_by_name?: string | null;
+  i_paid: number;
+  is_settled: boolean;
+  split_type?: string | null;
+  notes?: string | null;
+  created_at: string;
+}
+
+export interface TrackerCategoryBreakdown {
+  category: string;
+  amount: number;
+  count: number;
+  percentage: number;
+}
+
+export interface MyTrackerSummary {
+  month: string;
+  currency: string;
+  total_spent: number;
+  group_share_total: number;
+  personal_total: number;
+  expense_count: number;
+  category_breakdown: TrackerCategoryBreakdown[];
+  entries: TrackerEntry[];
+}
 
 export interface User {
   id: string;

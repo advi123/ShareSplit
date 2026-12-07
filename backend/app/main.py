@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.api import groups, members, expenses, bills, weeks, settlements, settings as settings_api, auth
+from app.api import groups, members, expenses, bills, weeks, settlements, settings as settings_api, auth, tracker
 import app.services.group_service as group_service
 from app.core.database import SessionLocal
 from app.core.security import generate_invite_code
@@ -17,6 +17,7 @@ from app.models.expense import Expense
 from app.models.expense_item import ExpenseItem
 from app.models.bill import Bill
 from app.models.week import Week
+from app.models.personal_expense import PersonalExpense
 
 app = FastAPI(
     title="ShareSplit API",
@@ -54,6 +55,7 @@ app.include_router(bills.router, prefix="/api")
 app.include_router(weeks.router, prefix="/api")
 app.include_router(settlements.router, prefix="/api")
 app.include_router(settings_api.router, prefix="/api")
+app.include_router(tracker.router, prefix="/api")
 
 @app.on_event("startup")
 def startup_event():

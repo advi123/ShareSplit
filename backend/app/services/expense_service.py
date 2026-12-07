@@ -96,9 +96,14 @@ def validate_and_create_expense(db: Session, group_id: str, expense_in: ExpenseC
     if expense_in.total_amount <= 0:
         raise HTTPException(status_code=400, detail="Expense amount must be greater than 0.")
         
+    # Load all group members in a single query to avoid N+1 DB round-trips
+    all_members = member_repo.get_members(db, group_id, include_inactive=True)
+    member_by_id = {m.id: m for m in all_members}
+    members_map = {m.id: m.name for m in all_members}
+
     # Validate paid-by member exists and belongs to the group
-    payer = member_repo.get_member(db, expense_in.paid_by)
-    if not payer or payer.group_id != group_id:
+    payer = member_by_id.get(expense_in.paid_by)
+    if not payer:
         raise HTTPException(status_code=400, detail="Paid-by member not found or does not belong to group.")
     if not payer.is_active:
         raise HTTPException(status_code=400, detail="Cannot create expense with an inactive payer.")
@@ -108,8 +113,8 @@ def validate_and_create_expense(db: Session, group_id: str, expense_in: ExpenseC
         if not expense_in.participants or len(expense_in.participants) == 0:
             raise HTTPException(status_code=400, detail="Simple split requires at least one participant.")
         for p_id in expense_in.participants:
-            p = member_repo.get_member(db, p_id)
-            if not p or p.group_id != group_id:
+            p = member_by_id.get(p_id)
+            if not p:
                 raise HTTPException(status_code=400, detail=f"Participant {p_id} not found in group.")
             if not p.is_active:
                 raise HTTPException(status_code=400, detail=f"Participant {p.name} is inactive.")
@@ -126,8 +131,8 @@ def validate_and_create_expense(db: Session, group_id: str, expense_in: ExpenseC
                 
             items_total += Decimal(str(item.amount))
             for p_id in item.participants:
-                p = member_repo.get_member(db, p_id)
-                if not p or p.group_id != group_id:
+                p = member_by_id.get(p_id)
+                if not p:
                     raise HTTPException(status_code=400, detail=f"Item participant {p_id} not found in group.")
                 if not p.is_active:
                     raise HTTPException(status_code=400, detail=f"Participant {p.name} is inactive.")
@@ -157,7 +162,7 @@ def validate_and_create_expense(db: Session, group_id: str, expense_in: ExpenseC
     if expense_in.bill_id:
         bill_repo.link_bill_to_expense(db, expense_in.bill_id, expense.id)
         
-    return build_expense_response(db, expense)
+    return build_expense_response(db, expense, members_map)
 
 def validate_and_update_expense(db: Session, group_id: str, expense_id: str, expense_in: ExpenseUpdate) -> ExpenseResponse:
     existing_expense = expense_repo.get_expense(db, expense_id)
@@ -168,18 +173,22 @@ def validate_and_update_expense(db: Session, group_id: str, expense_id: str, exp
     if expense_in.total_amount <= 0:
         raise HTTPException(status_code=400, detail="Expense amount must be greater than 0.")
         
+    # Load all group members in a single query to avoid N+1 DB round-trips
+    all_members = member_repo.get_members(db, group_id, include_inactive=True)
+    member_by_id = {m.id: m for m in all_members}
+    members_map = {m.id: m.name for m in all_members}
+
     # Validate payer
-    payer = member_repo.get_member(db, expense_in.paid_by)
-    if not payer or payer.group_id != group_id:
+    payer = member_by_id.get(expense_in.paid_by)
+    if not payer:
         raise HTTPException(status_code=400, detail="Paid-by member not found or does not belong to group.")
         
-    # Validate participants (allow inactive if they were already in the historical expense, but standard is to enforce active only for updates)
+    # Validate participants
     if expense_in.type in ("simple", "custom") or (expense_in.type != "itemized" and not expense_in.items):
         if not expense_in.participants or len(expense_in.participants) == 0:
             raise HTTPException(status_code=400, detail="Simple split requires at least one participant.")
         for p_id in expense_in.participants:
-            p = member_repo.get_member(db, p_id)
-            if not p or p.group_id != group_id:
+            if p_id not in member_by_id:
                 raise HTTPException(status_code=400, detail=f"Participant {p_id} not found in group.")
     else:  # itemized
         if not expense_in.items or len(expense_in.items) == 0:
@@ -194,8 +203,7 @@ def validate_and_update_expense(db: Session, group_id: str, expense_id: str, exp
                 
             items_total += Decimal(str(item.amount))
             for p_id in item.participants:
-                p = member_repo.get_member(db, p_id)
-                if not p or p.group_id != group_id:
+                if p_id not in member_by_id:
                     raise HTTPException(status_code=400, detail=f"Item participant {p_id} not found in group.")
                     
         if abs(items_total - Decimal(str(expense_in.total_amount))) > Decimal("0.005"):
@@ -220,7 +228,7 @@ def validate_and_update_expense(db: Session, group_id: str, expense_id: str, exp
     if expense_in.bill_id:
         bill_repo.link_bill_to_expense(db, expense_in.bill_id, expense.id)
         
-    return build_expense_response(db, expense)
+    return build_expense_response(db, expense, members_map)
 
 def delete_expense_with_check(db: Session, group_id: str, expense_id: str) -> bool:
     expense = expense_repo.get_expense(db, expense_id)

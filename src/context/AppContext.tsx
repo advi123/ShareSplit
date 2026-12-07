@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Expense, Person, Week, GroupSettings, NavSection, Bill, User, GroupBrief } from '../types';
 import { storageService } from '../services/storageService';
 import { apiService } from '../services/apiService';
+import { getWeekInfoForDate } from '../utils/dateUtils';
 
 interface Toast {
   id: string;
@@ -56,7 +57,7 @@ interface AppContextType {
 
   // Data Actions
   loadAllData: () => Promise<void>;
-  addOrUpdateExpense: (expense: Expense, forceReopen?: boolean) => Promise<void>;
+  addOrUpdateExpense: (expense: Expense, forceReopen?: boolean, silentToast?: boolean) => Promise<void>;
   confirmReopenAndAddExpense: () => void;
   cancelReopenExpense: () => void;
   confirmPastWeekSettled: (weekId: string) => Promise<void>;
@@ -78,6 +79,7 @@ interface AppContextType {
 }
 
 const CACHE_KEY = 'sharesplit_cache_v1';
+const AUTH_CACHE_KEY = 'sharesplit_auth_cache_v1';
 
 function getInitialCache() {
   try {
@@ -87,17 +89,31 @@ function getInitialCache() {
   return null;
 }
 
+function getInitialAuthCache(): { user: User; groups: GroupBrief[]; activeGroupId: string } | null {
+  try {
+    const token = localStorage.getItem('sharesplit_token');
+    if (!token) return null;
+    const raw = localStorage.getItem(AUTH_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.user) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
 const initialCache = getInitialCache();
+const initialAuthCache = getInitialAuthCache();
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
-  const [isInitializing, setIsInitializing] = useState<boolean>(true);
-  const [userGroups, setUserGroups] = useState<GroupBrief[]>([]);
+  // Auth state — hydrated immediately from local cache for 0ms startup when returning
+  const [user, setUser] = useState<User | null>(initialAuthCache?.user || null);
+  const [isInitializing, setIsInitializing] = useState<boolean>(!initialAuthCache);
+  const [userGroups, setUserGroups] = useState<GroupBrief[]>(initialAuthCache?.groups || []);
   const [activeGroupId, setActiveGroupId] = useState<string>(
-    localStorage.getItem('sharesplit_active_group_id') || 'default-group'
+    localStorage.getItem('sharesplit_active_group_id') || initialAuthCache?.activeGroupId || 'default-group'
   );
 
   // Group Data state
@@ -129,31 +145,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [showInactiveMembers, setShowInactiveMembers] = useState<boolean>(false);
   const [toast, setToast] = useState<Toast | null>(null);
 
+  const persistAuthCache = (u: User, grps: GroupBrief[], grpId: string) => {
+    try {
+      localStorage.setItem(AUTH_CACHE_KEY, JSON.stringify({ user: u, groups: grps, activeGroupId: grpId }));
+    } catch {}
+  };
+
+  const persistDataCache = (partial: Partial<{
+    members: Person[];
+    expenses: Expense[];
+    bills: Bill[];
+    currentWeek: Week;
+    historicalWeeks: Week[];
+    settings: GroupSettings;
+  }>) => {
+    try {
+      const existing = getInitialCache() || {};
+      localStorage.setItem(
+        CACHE_KEY,
+        JSON.stringify({
+          members: partial.members ?? existing.members ?? members,
+          expenses: partial.expenses ?? existing.expenses ?? expenses,
+          bills: partial.bills ?? existing.bills ?? bills,
+          currentWeek: partial.currentWeek ?? existing.currentWeek ?? currentWeek,
+          historicalWeeks: partial.historicalWeeks ?? existing.historicalWeeks ?? historicalWeeks,
+          settings: partial.settings ?? existing.settings ?? settings
+        })
+      );
+    } catch {}
+  };
+
   useEffect(() => {
     initApp();
   }, []);
 
   const initApp = async () => {
-    setIsInitializing(true);
     const token = localStorage.getItem('sharesplit_token');
     if (token) {
       const savedGroupId = localStorage.getItem('sharesplit_active_group_id');
       try {
         if (savedGroupId) {
-          // Run auth check and group data fetch in parallel to cut startup time in half
+          // Run auth check and group data fetch in parallel to keep startup fast
           const [authData] = await Promise.all([
             apiService.auth.getMe(),
             loadAllData()
           ]);
           setUser(authData.user);
           setUserGroups(authData.groups);
-          if (authData.active_group_id && authData.active_group_id !== savedGroupId) {
-            const hasSavedGroup = authData.groups.some((g) => g.id === savedGroupId);
-            if (!hasSavedGroup) {
-              setActiveGroupId(authData.active_group_id);
-              localStorage.setItem('sharesplit_active_group_id', authData.active_group_id);
-              await loadAllData();
-            }
+          const resolvedGrpId =
+            authData.groups.some((g) => g.id === savedGroupId)
+              ? savedGroupId
+              : authData.active_group_id || savedGroupId;
+          persistAuthCache(authData.user, authData.groups, resolvedGrpId);
+          if (resolvedGrpId !== savedGroupId) {
+            setActiveGroupId(resolvedGrpId);
+            localStorage.setItem('sharesplit_active_group_id', resolvedGrpId);
+            await loadAllData();
           }
         } else {
           const authData = await apiService.auth.getMe();
@@ -163,6 +210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setActiveGroupId(authData.active_group_id);
             localStorage.setItem('sharesplit_active_group_id', authData.active_group_id);
           }
+          persistAuthCache(authData.user, authData.groups, authData.active_group_id || 'default-group');
           await loadAllData();
         }
       } catch (err: any) {
@@ -170,10 +218,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (err?.status === 401 || err?.status === 403) {
           apiService.auth.logout();
           localStorage.removeItem(CACHE_KEY);
+          localStorage.removeItem(AUTH_CACHE_KEY);
           setUser(null);
         }
       }
     } else {
+      localStorage.removeItem(AUTH_CACHE_KEY);
       setUser(null);
     }
     setIsInitializing(false);
@@ -231,6 +281,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
     setUserGroups(res.groups);
     setActiveGroupId(res.active_group_id);
+    persistAuthCache(res.user, res.groups, res.active_group_id);
     closeModal();
     showToast(`Welcome back, ${res.user.name}!`, 'success');
     // Fetch workspace data right away without locking the login button spinner
@@ -242,6 +293,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
     setUserGroups(res.groups);
     setActiveGroupId(res.active_group_id);
+    persistAuthCache(res.user, res.groups, res.active_group_id);
     closeModal();
     showToast(`Welcome to ShareSplit, ${res.user.name}!`, 'success');
     void loadAllData();
@@ -252,6 +304,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
     setUserGroups(res.groups);
     setActiveGroupId(res.active_group_id);
+    persistAuthCache(res.user, res.groups, res.active_group_id);
     closeModal();
     showToast(`Password updated! Welcome back, ${res.user.name}!`, 'success');
     void loadAllData();
@@ -270,6 +323,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUser(res.user);
     setUserGroups(res.groups);
     setActiveGroupId(res.active_group_id);
+    persistAuthCache(res.user, res.groups, res.active_group_id);
     closeModal();
     showToast(`Password updated! Welcome back, ${res.user.name}!`, 'success');
     void loadAllData();
@@ -279,6 +333,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logout = () => {
     apiService.auth.logout();
     localStorage.removeItem(CACHE_KEY);
+    localStorage.removeItem(AUTH_CACHE_KEY);
     setUser(null);
     setUserGroups([]);
     setActiveGroupId('default-group');
@@ -397,44 +452,107 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     closeModal();
   };
 
-  const addOrUpdateExpense = async (expense: Expense, forceReopen: boolean = false) => {
-    try {
-      const isEditingExisting = !!(expense.id && !expense.id.startsWith('new-'));
-      const isTrip = currentGroup?.groupType === 'trip' || currentGroup?.group_type === 'trip';
-      const { week, isClosed } = await storageService.getOrCreateWeekForDate(expense.date);
+  const addOrUpdateExpense = async (
+    expense: Expense,
+    forceReopen: boolean = false,
+    silentToast: boolean = false
+  ) => {
+    const isEditingExisting = !!(expense.id && !expense.id.startsWith('new-') && !expense.id.startsWith('temp-'));
+    const isTrip = currentGroup?.groupType === 'trip' || currentGroup?.group_type === 'trip';
 
-      if (!isTrip && isClosed && !forceReopen && !isEditingExisting) {
-        setPendingReopen({ expense, week });
-        openModal('reopen-week-confirm');
-        return;
-      }
+    // Resolve week synchronously from in-memory weeks & settings (avoids 2 extra GET calls)
+    const knownWeeks = [
+      ...(currentWeek?.id ? [currentWeek] : []),
+      ...historicalWeeks
+    ];
+    const weekInfo = getWeekInfoForDate(expense.date, settings.weekStartsOn || 'Monday');
+    const matchedWeek = knownWeeks.find(
+      (w) => (w.startDate === weekInfo.startDate && w.endDate === weekInfo.endDate) || w.id === weekInfo.weekId
+    );
+    const resolvedWeek: Week = matchedWeek || {
+      id: weekInfo.weekId,
+      startDate: weekInfo.startDate,
+      endDate: weekInfo.endDate,
+      status: 'active'
+    };
+    const isClosed = matchedWeek?.status === 'closed';
 
-      if (!isTrip && isClosed && (forceReopen || isEditingExisting)) {
-        await storageService.reopenWeek(week.id);
-        localStorage.removeItem(`sharesplit_week_settled_${week.id}`);
-        sessionStorage.removeItem(`sharesplit_week_dismissed_${week.id}`);
-        showToast(`Week ${week.startDate} to ${week.endDate} reopened to log expense.`);
-      }
-
-      if (!expense.participants || expense.participants.length === 0) {
-        expense.participants = members.filter((m) => m.isActive !== false).map((m) => m.id);
-      }
-
-      expense.weekId = week.id;
-
-      await storageService.saveExpense(expense);
-      await loadAllData();
-      showToast(`Expense "${expense.description}" saved!`, 'success');
-      closeModal();
-    } catch (err: any) {
-      console.error('Failed to save expense:', err);
-      showToast(err.message || 'Error saving expense. Please try again.', 'error');
+    if (!isTrip && isClosed && !forceReopen && !isEditingExisting) {
+      setPendingReopen({ expense, week: resolvedWeek });
+      openModal('reopen-week-confirm');
+      return;
     }
+
+    const preparedParticipants =
+      expense.participants && expense.participants.length > 0
+        ? expense.participants
+        : members.filter((m) => m.isActive !== false).map((m) => m.id);
+
+    const payloadExpense: Expense = {
+      ...expense,
+      participants: preparedParticipants,
+      weekId: matchedWeek?.id || expense.weekId || resolvedWeek.id
+    };
+
+    const tempId = isEditingExisting ? payloadExpense.id : `temp-${Date.now()}`;
+    const optimisticExpense: Expense = { ...payloadExpense, id: tempId };
+
+    // Snapshot for rollback if backend request fails
+    const prevExpenses = expenses;
+
+    // 1. Instant Optimistic UI Update (0ms)
+    setExpenses((prev) => {
+      const next = isEditingExisting
+        ? prev.map((e) => (e.id === payloadExpense.id ? optimisticExpense : e))
+        : [optimisticExpense, ...prev];
+      persistDataCache({ expenses: next });
+      return next;
+    });
+
+    if (selectedExpense && selectedExpense.id === payloadExpense.id) {
+      setSelectedExpense(optimisticExpense);
+    }
+
+    if (!silentToast) {
+      showToast(`Expense "${payloadExpense.description}" saved!`, 'success');
+    }
+    if (activeModal === 'add-expense' || activeModal === 'edit-expense' || activeModal === 'reopen-week-confirm') {
+      closeModal();
+    }
+
+    // 2. Sync to Backend cleanly without blocking UI
+    void (async () => {
+      try {
+        if (!isTrip && isClosed && (forceReopen || isEditingExisting) && matchedWeek?.id) {
+          await storageService.reopenWeek(matchedWeek.id);
+          localStorage.removeItem(`sharesplit_week_settled_${matchedWeek.id}`);
+          sessionStorage.removeItem(`sharesplit_week_dismissed_${matchedWeek.id}`);
+          if (!silentToast) {
+            showToast(`Week ${matchedWeek.startDate} to ${matchedWeek.endDate} reopened to log expense.`);
+          }
+        }
+
+        const saved = await storageService.saveExpense(payloadExpense);
+        setExpenses((prev) => {
+          const next = prev.map((e) => (e.id === tempId ? saved : e));
+          persistDataCache({ expenses: next });
+          return next;
+        });
+        if (selectedExpense && selectedExpense.id === tempId) {
+          setSelectedExpense(saved);
+        }
+      } catch (err: any) {
+        console.error('Failed to save expense:', err);
+        setExpenses(prevExpenses);
+        persistDataCache({ expenses: prevExpenses });
+        showToast(err.message || 'Error saving expense. Please try again.', 'error');
+      }
+    })();
   };
 
   const confirmReopenAndAddExpense = async () => {
     if (!pendingReopen) return;
-    const { expense, week } = pendingReopen;
+    const { expense } = pendingReopen;
     setPendingReopen(null);
     await addOrUpdateExpense(expense, true);
   };
@@ -445,11 +563,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteExpense = async (id: string) => {
+    const prevExpenses = expenses;
+    // Instant Optimistic Removal (0ms)
+    setExpenses((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      persistDataCache({ expenses: next });
+      return next;
+    });
+    closeModal();
+    showToast('Expense deleted', 'info');
+
     try {
       await storageService.deleteExpense(id);
-      await loadAllData();
     } catch (err: any) {
       console.error('Failed to delete expense:', err);
+      setExpenses(prevExpenses);
+      persistDataCache({ expenses: prevExpenses });
       showToast(err.message || 'Error deleting expense', 'error');
     }
   };
@@ -464,8 +593,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     try {
-      await storageService.addMember(trimmed, nickname.trim(), color);
-      await loadAllData();
+      const created = await storageService.addMember(trimmed, nickname.trim(), color);
+      setMembers((prev) => {
+        const next = [...prev, created];
+        persistDataCache({ members: next });
+        return next;
+      });
       showToast(`Added new member "${trimmed}"`, 'success');
       return true;
     } catch (err: any) {
@@ -476,12 +609,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateMember = async (updatedMember: Person) => {
+    const prevMembers = members;
+    setMembers((prev) => {
+      const next = prev.map((m) => (m.id === updatedMember.id ? updatedMember : m));
+      persistDataCache({ members: next });
+      return next;
+    });
+    showToast(`Updated details for "${updatedMember.name}"`);
     try {
-      await storageService.updateMember(updatedMember);
-      await loadAllData();
-      showToast(`Updated details for "${updatedMember.name}"`);
+      const saved = await storageService.updateMember(updatedMember);
+      setMembers((prev) => {
+        const next = prev.map((m) => (m.id === saved.id ? saved : m));
+        persistDataCache({ members: next });
+        return next;
+      });
     } catch (err: any) {
       console.error('Failed to update member:', err);
+      setMembers(prevMembers);
+      persistDataCache({ members: prevMembers });
       showToast(err.message || 'Error updating member', 'error');
     }
   };
@@ -502,17 +647,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const confirmRemoveMember = async () => {
     if (pendingRemoveMember) {
-      try {
-        await storageService.removeOrDeactivateMember(pendingRemoveMember.id);
-        setShowInactiveMembers(true);
-        await loadAllData();
-        showToast(`Moved "${pendingRemoveMember.name}" to inactive zone.`, 'info');
-      } catch (err: any) {
-        console.error('Failed to remove member:', err);
-        showToast(err.message || 'Error removing member', 'error');
-      }
+      const target = pendingRemoveMember;
       setPendingRemoveMember(null);
       closeModal();
+      setShowInactiveMembers(true);
+      const prevMembers = members;
+      setMembers((prev) => {
+        const next = prev.map((m) => (m.id === target.id ? { ...m, isActive: false } : m));
+        persistDataCache({ members: next });
+        return next;
+      });
+      showToast(`Moved "${target.name}" to inactive zone.`, 'info');
+      try {
+        await storageService.removeOrDeactivateMember(target.id);
+      } catch (err: any) {
+        console.error('Failed to remove member:', err);
+        setMembers(prevMembers);
+        persistDataCache({ members: prevMembers });
+        showToast(err.message || 'Error removing member', 'error');
+      }
     }
   };
 
@@ -523,25 +676,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const permanentlyDeleteMember = async (id: string) => {
     const target = members.find((m) => m.id === id);
+    const prevMembers = members;
+    setMembers((prev) => {
+      const next = prev.filter((m) => m.id !== id);
+      persistDataCache({ members: next });
+      return next;
+    });
+    showToast(`Permanently deleted "${target?.name || 'Member'}"`, 'info');
     try {
       await storageService.permanentlyDeleteMember(id);
-      await loadAllData();
-      showToast(`Permanently deleted "${target?.name || 'Member'}"`, 'info');
     } catch (err: any) {
       console.error('Failed to permanently delete member:', err);
+      setMembers(prevMembers);
+      persistDataCache({ members: prevMembers });
       showToast(err.message || 'Error deleting member', 'error');
     }
   };
 
   const reactivateMember = async (id: string) => {
+    const target = members.find((m) => m.id === id);
+    const prevMembers = members;
+    setMembers((prev) => {
+      const next = prev.map((m) => (m.id === id ? { ...m, isActive: true } : m));
+      persistDataCache({ members: next });
+      return next;
+    });
+    showToast(`Reactivated "${target?.name || 'member'}"`);
+    closeModal();
     try {
       await storageService.reactivateMember(id);
-      await loadAllData();
-      const target = members.find((m) => m.id === id);
-      showToast(`Reactivated "${target?.name || 'member'}"`);
-      closeModal();
     } catch (err: any) {
       console.error('Failed to reactivate member:', err);
+      setMembers(prevMembers);
+      persistDataCache({ members: prevMembers });
       showToast(err.message || 'Error reactivating member', 'error');
     }
   };
@@ -549,7 +716,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveBill = async (bill: Bill, imageData?: string): Promise<Bill> => {
     try {
       const savedBill = await storageService.saveBill(bill, imageData);
-      await loadAllData();
+      setBills((prev) => {
+        const next = [savedBill, ...prev];
+        persistDataCache({ bills: next });
+        return next;
+      });
       return savedBill;
     } catch (err: any) {
       console.error('Failed to save bill:', err);
@@ -559,19 +730,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteBill = async (billId: string, deleteRelatedExpense: boolean = false) => {
+    const targetBill = bills.find((b) => b.id === billId);
+    const prevBills = bills;
+    const prevExpenses = expenses;
+
+    setBills((prev) => {
+      const next = prev.filter((b) => b.id !== billId);
+      persistDataCache({ bills: next });
+      return next;
+    });
+    if (deleteRelatedExpense && targetBill?.expenseId) {
+      setExpenses((prev) => {
+        const next = prev.filter((e) => e.id !== targetBill.expenseId);
+        persistDataCache({ expenses: next });
+        return next;
+      });
+    }
+    showToast('Bill receipt deleted successfully');
+    closeModal();
+
     try {
-      const targetBill = bills.find((b) => b.id === billId);
       await storageService.deleteBill(billId);
-      
       if (deleteRelatedExpense && targetBill?.expenseId) {
         await storageService.deleteExpense(targetBill.expenseId);
       }
-      
-      await loadAllData();
-      showToast('Bill receipt deleted successfully');
-      closeModal();
     } catch (err: any) {
       console.error('Failed to delete bill:', err);
+      setBills(prevBills);
+      setExpenses(prevExpenses);
+      persistDataCache({ bills: prevBills, expenses: prevExpenses });
       showToast(err.message || 'Error deleting bill', 'error');
     }
   };

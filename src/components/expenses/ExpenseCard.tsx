@@ -38,7 +38,7 @@ export const ExpenseCard: React.FC<Props> = ({
     } else {
       const nextSettled = !expense.isSettled;
       const updated = { ...expense, isSettled: nextSettled };
-      addOrUpdateExpense(updated);
+      addOrUpdateExpense(updated, false, true);
       if (nextSettled) {
         showToast(`Marked "${expense.description}" as settled mid-way (excluded from debt accounting)`);
       } else {

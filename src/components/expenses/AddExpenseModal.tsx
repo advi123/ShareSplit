@@ -10,6 +10,7 @@ const HOME_CATEGORIES: ExpenseCategory[] = [
   'Groceries',
   'Blinkit',
   'Food',
+  'Drinks',
   'Travel',
   'Electricity',
   'Internet',
@@ -23,6 +24,7 @@ const TRIP_CATEGORIES: ExpenseCategory[] = [
   'Travel',
   'Stay',
   'Food & Drinks',
+  'Drinks',
   'Activities',
   'Shopping',
   'Other'
@@ -54,6 +56,7 @@ export const AddExpenseModal: React.FC = () => {
   // Manual expense fields
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>(isTrip ? 'Travel' : settings.defaultCategory);
+  const [customCategory, setCustomCategory] = useState('');
   const [totalAmount, setTotalAmount] = useState<string>('');
   const [paidBy, setPaidBy] = useState<string>('');
   const [payerMode, setPayerMode] = useState<'single' | 'multiple'>('single');
@@ -106,6 +109,7 @@ export const AddExpenseModal: React.FC = () => {
         { id: '1', name: 'Item 1', amount: 0, participants: activeMembers.map((m) => m.id) }
       ]);
       setDescription('');
+      setCustomCategory('');
       setTotalAmount('');
       setItemizedTitle('');
       setNotes('');
@@ -115,7 +119,13 @@ export const AddExpenseModal: React.FC = () => {
       setActiveTab(selectedExpense.type === 'itemized' ? 'itemized' : 'simple');
       setExpenseDate(selectedExpense.date);
       setIsSettled(!!selectedExpense.isSettled);
-      setCategory(selectedExpense.category);
+      if (categoriesList.includes(selectedExpense.category)) {
+        setCategory(selectedExpense.category);
+        setCustomCategory('');
+      } else {
+        setCategory('Other');
+        setCustomCategory(selectedExpense.category || '');
+      }
       setDescription(selectedExpense.description);
       setTotalAmount(selectedExpense.totalAmount.toString());
       setPaidBy(selectedExpense.paidBy);
@@ -303,11 +313,14 @@ export const AddExpenseModal: React.FC = () => {
         finalParticipants = shareParticipants;
       }
 
+      const resolvedCategory: ExpenseCategory =
+        category === 'Other' ? (customCategory.trim() || 'Other') : category;
+
       const newExpense: Expense = {
         id: isEditing && selectedExpense ? selectedExpense.id : '',
         date: expenseDate || todayStr,
         description: description.trim(),
-        category,
+        category: resolvedCategory,
         type: 'simple',
         splitType: splitMethod,
         source: selectedExpense?.source || 'manual',
@@ -482,7 +495,11 @@ export const AddExpenseModal: React.FC = () => {
                     </label>
                     <select
                       value={category}
-                      onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+                      onChange={(e) => {
+                        const val = e.target.value as ExpenseCategory;
+                        setCategory(val);
+                        if (val !== 'Other') setCustomCategory('');
+                      }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
                     >
                       {categoriesList.map((cat) => (
@@ -491,6 +508,15 @@ export const AddExpenseModal: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                    {category === 'Other' && (
+                      <input
+                        type="text"
+                        placeholder="Enter one-time category title (e.g. Medical)"
+                        value={customCategory}
+                        onChange={(e) => setCustomCategory(e.target.value)}
+                        className="mt-2 w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900"
+                      />
+                    )}
                   </div>
                 </div>
 

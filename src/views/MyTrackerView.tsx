@@ -40,6 +40,7 @@ function formatDayHeader(dateStr: string): string {
 
 const PERSONAL_CATEGORIES: ExpenseCategory[] = [
   'Food',
+  'Drinks',
   'Groceries',
   'Travel',
   'Shopping',
@@ -88,6 +89,7 @@ export const MyTrackerView: React.FC = () => {
   const [formDate, setFormDate] = useState<string>(getTodayStr());
   const [formDescription, setFormDescription] = useState<string>('');
   const [formCategory, setFormCategory] = useState<string>('Food');
+  const [formCustomCategory, setFormCustomCategory] = useState<string>('');
   const [formAmount, setFormAmount] = useState<string>('');
   const [formNotes, setFormNotes] = useState<string>('');
   const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -140,6 +142,7 @@ export const MyTrackerView: React.FC = () => {
     setFormDate(today.startsWith(selectedMonth) ? today : `${selectedMonth}-01`);
     setFormDescription('');
     setFormCategory('Food');
+    setFormCustomCategory('');
     setFormAmount('');
     setFormNotes('');
     setIsModalOpen(true);
@@ -149,7 +152,14 @@ export const MyTrackerView: React.FC = () => {
     setEditingEntry(entry);
     setFormDate(entry.date);
     setFormDescription(entry.description);
-    setFormCategory(entry.category || 'Other');
+    const savedCat = entry.category || 'Other';
+    if (PERSONAL_CATEGORIES.includes(savedCat)) {
+      setFormCategory(savedCat);
+      setFormCustomCategory('');
+    } else {
+      setFormCategory('Other');
+      setFormCustomCategory(savedCat);
+    }
     setFormAmount(String(entry.my_share));
     setFormNotes(entry.notes || '');
     setIsModalOpen(true);
@@ -167,13 +177,16 @@ export const MyTrackerView: React.FC = () => {
       return;
     }
 
+    const resolvedCategory =
+      formCategory === 'Other' ? (formCustomCategory.trim() || 'Other') : formCategory;
+
     setIsSaving(true);
     try {
       if (editingEntry) {
         await apiService.myTracker.updatePersonal(editingEntry.id, {
           date: formDate,
           description: formDescription.trim(),
-          category: formCategory,
+          category: resolvedCategory,
           amount: numericAmount,
           notes: formNotes.trim() || ''
         });
@@ -182,7 +195,7 @@ export const MyTrackerView: React.FC = () => {
         await apiService.myTracker.addPersonal({
           date: formDate,
           description: formDescription.trim(),
-          category: formCategory,
+          category: resolvedCategory,
           amount: numericAmount,
           notes: formNotes.trim() || undefined
         });
@@ -607,7 +620,11 @@ export const MyTrackerView: React.FC = () => {
             </label>
             <select
               value={formCategory}
-              onChange={(e) => setFormCategory(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFormCategory(val);
+                if (val !== 'Other') setFormCustomCategory('');
+              }}
               className="w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
               {PERSONAL_CATEGORIES.map((cat) => (
@@ -616,6 +633,15 @@ export const MyTrackerView: React.FC = () => {
                 </option>
               ))}
             </select>
+            {formCategory === 'Other' && (
+              <input
+                type="text"
+                placeholder="Enter one-time category title (e.g. Medical)"
+                value={formCustomCategory}
+                onChange={(e) => setFormCustomCategory(e.target.value)}
+                className="mt-2 w-full min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            )}
           </div>
 
           <div className="min-w-0">

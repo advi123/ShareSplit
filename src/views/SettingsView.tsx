@@ -23,6 +23,7 @@ const HOME_CATEGORIES: ExpenseCategory[] = [
   'Groceries',
   'Blinkit',
   'Food',
+  'Drinks',
   'Travel',
   'Electricity',
   'Internet',
@@ -36,6 +37,7 @@ const TRIP_CATEGORIES: ExpenseCategory[] = [
   'Travel',
   'Stay',
   'Food & Drinks',
+  'Drinks',
   'Activities',
   'Shopping',
   'Other'

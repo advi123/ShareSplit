@@ -12,7 +12,8 @@ import {
   Tv,
   Tag,
   Hotel,
-  Compass
+  Compass,
+  Wine
 } from 'lucide-react';
 import { ExpenseCategory } from '../../types';
 
@@ -34,6 +35,8 @@ export const CategoryIcon: React.FC<Props> = ({ category, className = 'w-5 h-5' 
     case 'Food':
     case 'Food & Drinks':
       return <Utensils className={className} />;
+    case 'Drinks':
+      return <Wine className={className} />;
     case 'Travel':
       return <Car className={className} />;
     case 'Activities':
@@ -69,6 +72,8 @@ export const getCategoryBgColor = (category: ExpenseCategory): string => {
     case 'Food':
     case 'Food & Drinks':
       return 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300';
+    case 'Drinks':
+      return 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300';
     case 'Travel':
       return 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300';
     case 'Activities':

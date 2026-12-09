@@ -1,8 +1,9 @@
-export type ExpenseCategory =
+export type PredefinedExpenseCategory =
   | 'Rent'
   | 'Groceries'
   | 'Blinkit'
   | 'Food'
+  | 'Drinks'
   | 'Travel'
   | 'Stay'
   | 'Food & Drinks'
@@ -14,6 +15,8 @@ export type ExpenseCategory =
   | 'Cleaning'
   | 'Entertainment'
   | 'Other';
+
+export type ExpenseCategory = PredefinedExpenseCategory | (string & {});
 
 export interface Person {
   id: string;

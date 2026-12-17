@@ -3,10 +3,16 @@ import { Calendar, AlertCircle, ArrowRight, Info, CheckCircle2, Share2, Download
 import { useApp } from '../../context/AppContext';
 import { calculateNetBalances, simplifyDebts } from '../../services/settlementEngine';
 import { getTodayStr } from '../../utils/dateUtils';
-import { shareOrDownloadReceipt, downloadReceiptImage, openWhatsApp } from '../../utils/shareSettlementReceipt';
+import {
+  shareOrDownloadReceipt,
+  downloadReceiptImage,
+  openWhatsApp,
+  buildReceiptTransactions,
+  buildReceiptExpenses
+} from '../../utils/shareSettlementReceipt';
 
 export const CustomSettlementCard: React.FC = () => {
-  const { expenses, members, settings, currentWeek, showToast } = useApp();
+  const { expenses, members, currentGroup, settings, currentWeek, showToast } = useApp();
 
   const [fromDate, setFromDate] = useState<string>(currentWeek.startDate);
   const [toDate, setToDate] = useState<string>(currentWeek.endDate);
@@ -240,21 +246,15 @@ export const CustomSettlementCard: React.FC = () => {
               <button
                 onClick={async () => {
                   setIsSharing(true);
-                  const txs = simplifiedTransactions.map((tx) => {
-                    const debtor = members.find((m) => m.id === tx.from);
-                    const creditor = members.find((m) => m.id === tx.to);
-                    return {
-                      fromName: debtor ? debtor.name : 'Unknown',
-                      toName: creditor ? creditor.name : 'Unknown',
-                      amount: tx.amount
-                    };
-                  });
                   await shareOrDownloadReceipt(
                     {
                       title: 'Net Settlement Report',
                       dateRange: `${fromDate} to ${toDate}`,
                       currency,
-                      transactions: txs
+                      groupName: currentGroup?.name || settings.groupName,
+                      totalSpent: totalPeriodExpenses,
+                      transactions: buildReceiptTransactions(simplifiedTransactions, members),
+                      expenses: buildReceiptExpenses(filteredExpenses, members)
                     },
                     showToast
                   );
@@ -271,21 +271,15 @@ export const CustomSettlementCard: React.FC = () => {
               <button
                 onClick={async () => {
                   setIsDownloading(true);
-                  const txs = simplifiedTransactions.map((tx) => {
-                    const debtor = members.find((m) => m.id === tx.from);
-                    const creditor = members.find((m) => m.id === tx.to);
-                    return {
-                      fromName: debtor ? debtor.name : 'Unknown',
-                      toName: creditor ? creditor.name : 'Unknown',
-                      amount: tx.amount
-                    };
-                  });
                   await downloadReceiptImage(
                     {
                       title: 'Net Settlement Report',
                       dateRange: `${fromDate} to ${toDate}`,
                       currency,
-                      transactions: txs
+                      groupName: currentGroup?.name || settings.groupName,
+                      totalSpent: totalPeriodExpenses,
+                      transactions: buildReceiptTransactions(simplifiedTransactions, members),
+                      expenses: buildReceiptExpenses(filteredExpenses, members)
                     },
                     showToast
                   );

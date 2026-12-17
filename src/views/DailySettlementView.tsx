@@ -9,11 +9,13 @@ import { getTodayStr } from '../utils/dateUtils';
 import {
   shareOrDownloadReceipt,
   downloadReceiptImage,
-  openWhatsApp
+  openWhatsApp,
+  buildReceiptTransactions,
+  buildReceiptExpenses
 } from '../utils/shareSettlementReceipt';
 
 export const DailySettlementView: React.FC = () => {
-  const { expenses, members, settings, openModal, showToast } = useApp();
+  const { expenses, members, currentGroup, settings, openModal, showToast } = useApp();
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayStr());
   const [isSharing, setIsSharing] = useState(false);
@@ -74,51 +76,25 @@ export const DailySettlementView: React.FC = () => {
     openWhatsApp(lines.join('\n'));
   };
 
+  const buildDailyReceiptPayload = () => ({
+    title: `Daily Settlement: ${selectedDate}`,
+    dateRange: `${dayExpenses.length} expenses recorded`,
+    currency,
+    groupName: currentGroup?.name || settings.groupName,
+    totalSpent: dayTotal,
+    transactions: buildReceiptTransactions(dayTransactions, members),
+    expenses: buildReceiptExpenses(dayExpenses, members)
+  });
+
   const handleShareDailyImage = async () => {
     setIsSharing(true);
-    const txs = dayTransactions.map((tx) => {
-      const debtor = members.find((m) => m.id === tx.from);
-      const creditor = members.find((m) => m.id === tx.to);
-      return {
-        fromName: debtor ? debtor.name : 'Unknown',
-        toName: creditor ? creditor.name : 'Unknown',
-        amount: tx.amount
-      };
-    });
-
-    await shareOrDownloadReceipt(
-      {
-        title: `Daily Settlement: ${selectedDate}`,
-        dateRange: `${dayExpenses.length} expenses recorded`,
-        currency,
-        transactions: txs
-      },
-      showToast
-    );
+    await shareOrDownloadReceipt(buildDailyReceiptPayload(), showToast);
     setIsSharing(false);
   };
 
   const handleDownloadDailyImage = async () => {
     setIsDownloading(true);
-    const txs = dayTransactions.map((tx) => {
-      const debtor = members.find((m) => m.id === tx.from);
-      const creditor = members.find((m) => m.id === tx.to);
-      return {
-        fromName: debtor ? debtor.name : 'Unknown',
-        toName: creditor ? creditor.name : 'Unknown',
-        amount: tx.amount
-      };
-    });
-
-    await downloadReceiptImage(
-      {
-        title: `Daily Settlement: ${selectedDate}`,
-        dateRange: `${dayExpenses.length} expenses recorded`,
-        currency,
-        transactions: txs
-      },
-      showToast
-    );
+    await downloadReceiptImage(buildDailyReceiptPayload(), showToast);
     setIsDownloading(false);
   };
 

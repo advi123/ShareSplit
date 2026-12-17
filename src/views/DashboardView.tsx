@@ -24,7 +24,9 @@ import { SettlementTransactionCard } from '../components/settlement/SettlementTr
 import {
   shareOrDownloadReceipt,
   downloadReceiptImage,
-  openWhatsApp
+  openWhatsApp,
+  buildReceiptTransactions,
+  buildReceiptExpenses
 } from '../utils/shareSettlementReceipt';
 import { Person } from '../types';
 
@@ -168,7 +170,10 @@ export const DashboardView: React.FC = () => {
         title: `Trip Settlement: ${tripName}`,
         dateRange: `${tripExpenses.length} trip expenses`,
         currency,
-        transactions: txs
+        groupName: tripName,
+        totalSpent: totalTripSpent,
+        transactions: txs,
+        expenses: buildReceiptExpenses(tripExpenses, members)
       },
       showToast
     );
@@ -194,7 +199,10 @@ export const DashboardView: React.FC = () => {
         title: `Trip Settlement: ${tripName}`,
         dateRange: `${tripExpenses.length} trip expenses`,
         currency,
-        transactions: txs
+        groupName: tripName,
+        totalSpent: totalTripSpent,
+        transactions: txs,
+        expenses: buildReceiptExpenses(tripExpenses, members)
       },
       showToast
     );
@@ -277,22 +285,15 @@ export const DashboardView: React.FC = () => {
   };
 
   const handleShareWeeklyImage = async () => {
-    const txs = simplifiedWeeklyTransactions.map((tx) => {
-      const debtor = members.find((m) => m.id === tx.from);
-      const creditor = members.find((m) => m.id === tx.to);
-      return {
-        fromName: debtor ? debtor.name : 'Unknown',
-        toName: creditor ? creditor.name : 'Unknown',
-        amount: tx.amount
-      };
-    });
-
     await shareOrDownloadReceipt(
       {
         title: 'Weekly Net Settlement',
         dateRange: `${currentWeek.startDate} to ${currentWeek.endDate}`,
         currency,
-        transactions: txs
+        groupName: currentGroup?.name || settings.groupName,
+        totalSpent: totalSpentThisWeek,
+        transactions: buildReceiptTransactions(simplifiedWeeklyTransactions, members),
+        expenses: buildReceiptExpenses(weekExpenses, members)
       },
       showToast
     );

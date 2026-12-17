@@ -5,10 +5,16 @@ import { calculateNetBalances, simplifyDebts } from '../services/settlementEngin
 import { SettlementTransactionCard } from '../components/settlement/SettlementTransactionCard';
 import { CustomSettlementCard } from '../components/settlement/CustomSettlementCard';
 import { EmptyState } from '../components/common/EmptyState';
-import { shareOrDownloadReceipt, downloadReceiptImage, openWhatsApp } from '../utils/shareSettlementReceipt';
+import {
+  shareOrDownloadReceipt,
+  downloadReceiptImage,
+  openWhatsApp,
+  buildReceiptTransactions,
+  buildReceiptExpenses
+} from '../utils/shareSettlementReceipt';
 
 export const WeeklySettlementView: React.FC = () => {
-  const { expenses, members, currentWeek, settings, openModal, setActiveSection, showToast } = useApp();
+  const { expenses, members, currentWeek, currentGroup, settings, openModal, setActiveSection, showToast } = useApp();
 
   const [activeTab, setActiveTab] = useState<'weekly' | 'custom'>('weekly');
   const [isSharing, setIsSharing] = useState(false);
@@ -27,51 +33,25 @@ export const WeeklySettlementView: React.FC = () => {
 
   const finalSimplifiedTransactions = simplifyDebts(netBalancesNumeric, weekExpenses, members);
 
+  const buildWeeklyReceiptPayload = () => ({
+    title: 'Weekly Net Settlement',
+    dateRange: `${currentWeek.startDate} to ${currentWeek.endDate}`,
+    currency,
+    groupName: currentGroup?.name || settings.groupName,
+    totalSpent: totalSpentThisWeek,
+    transactions: buildReceiptTransactions(finalSimplifiedTransactions, members),
+    expenses: buildReceiptExpenses(weekExpenses, members)
+  });
+
   const handleShareReceipt = async () => {
     setIsSharing(true);
-    const txs = finalSimplifiedTransactions.map((tx) => {
-      const debtor = members.find((m) => m.id === tx.from);
-      const creditor = members.find((m) => m.id === tx.to);
-      return {
-        fromName: debtor ? debtor.name : 'Unknown',
-        toName: creditor ? creditor.name : 'Unknown',
-        amount: tx.amount
-      };
-    });
-
-    await shareOrDownloadReceipt(
-      {
-        title: 'Weekly Net Settlement',
-        dateRange: `${currentWeek.startDate} to ${currentWeek.endDate}`,
-        currency,
-        transactions: txs
-      },
-      showToast
-    );
+    await shareOrDownloadReceipt(buildWeeklyReceiptPayload(), showToast);
     setIsSharing(false);
   };
 
   const handleDownloadReceipt = async () => {
     setIsDownloading(true);
-    const txs = finalSimplifiedTransactions.map((tx) => {
-      const debtor = members.find((m) => m.id === tx.from);
-      const creditor = members.find((m) => m.id === tx.to);
-      return {
-        fromName: debtor ? debtor.name : 'Unknown',
-        toName: creditor ? creditor.name : 'Unknown',
-        amount: tx.amount
-      };
-    });
-
-    await downloadReceiptImage(
-      {
-        title: 'Weekly Net Settlement',
-        dateRange: `${currentWeek.startDate} to ${currentWeek.endDate}`,
-        currency,
-        transactions: txs
-      },
-      showToast
-    );
+    await downloadReceiptImage(buildWeeklyReceiptPayload(), showToast);
     setIsDownloading(false);
   };
 

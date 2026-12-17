@@ -4,6 +4,7 @@ import { Sidebar } from './components/layout/Sidebar';
 import { Header } from './components/layout/Header';
 import { MobileNav } from './components/layout/MobileNav';
 import { Toast } from './components/common/Toast';
+import { QuickCalculator } from './components/common/QuickCalculator';
 
 import { DashboardView } from './views/DashboardView';
 import { ExpensesView } from './views/ExpensesView';
@@ -60,7 +61,7 @@ const MainLayout: React.FC = () => {
       <Sidebar />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-16">
         <Header />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
@@ -70,6 +71,9 @@ const MainLayout: React.FC = () => {
 
       {/* Mobile Navigation */}
       <MobileNav />
+
+      {/* Floating Quick Calculator Assistant Launcher & Side Drawer */}
+      <QuickCalculator />
 
       {/* Global Modals */}
       <AddExpenseModal />
